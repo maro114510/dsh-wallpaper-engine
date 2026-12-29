@@ -77,6 +77,50 @@ const bodyHas = [...bodyHasRules(GLASS_CSS), ...bodyHasRules(MAIN_CSS)];
 check('① 全仓样式表：没有 subject 为 body 的 :has()（body:has(...)）',
   bodyHas.length === 0, bodyHas.length ? bodyHas.join(' | ') : '0 条');
 
+// 祖先带 `:has()`、而主体只剩标签名 / `:not()`（没有类名、id、属性可索引）的规则：Chromium 无法把失效
+// 收窄到具体元素，消息流里追加一个节点就会连带重算整页约 1900 个元素的样式（正常是 2 个），
+// **与规则写在哪个作用域无关** —— 季节外框、外观行都不在消息流里，照样命中。
+// `A:has(...) + B` 只影响紧邻的一个兄弟，实测开销可忽略，不在此列。
+const splitTop = (text, isSeparator) => {
+  const parts = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    if (ch === '(' || ch === '[') depth += 1;
+    else if (ch === ')' || ch === ']') depth -= 1;
+    else if (depth === 0 && isSeparator(ch)) { parts.push(text.slice(start, i)); start = i + 1; }
+  }
+  parts.push(text.slice(start));
+  return parts.map((part) => part.trim()).filter(Boolean);
+};
+const anonymousSubjectAfterHas = (selector) => {
+  // 紧邻兄弟并进同一段，这样它的 :has() 不会被当成祖先。
+  const compounds = splitTop(selector.replace(/\s*\+\s*/g, '+'), (ch) => ' >~'.includes(ch));
+  const subject = (compounds.pop() || '').split('+').pop();
+  let indexable = subject;
+  while (/:[\w-]+\((?:[^()]|\([^()]*\))*\)/.test(indexable)) {
+    indexable = indexable.replace(/:[\w-]+\((?:[^()]|\([^()]*\))*\)/g, '');
+  }
+  return compounds.some((part) => part.includes(':has(')) && !/[.#[]/.test(indexable);
+};
+const anonymousHasRules = (cssText) => rulesOf(cssText)
+  .flatMap((rule) => splitTop(rule.header, (ch) => ch === ','))
+  .filter(anonymousSubjectAfterHas);
+const SEASONAL_CSS = readCss('packages/seasonal/src/seasonal/css.js');
+for (const [label, cssText] of [['玻璃', GLASS_CSS], ['主包', MAIN_CSS], ['季节', SEASONAL_CSS]]) {
+  const found = anonymousHasRules(cssText);
+  check('① ' + label + '样式表：祖先带 :has() 的规则，主体必须有类名 / id / 属性',
+    found.length === 0, found.length ? found.map((s) => s.slice(0, 120)).join(' | ') : '0 条');
+}
+check('① negative control: 主体匿名的 :has() 祖先规则会被判出，主体可索引或 :has() 在主体上的不误伤',
+  anonymousSubjectAfterHas('[data-card]:has(> [data-host="1"]) > :not([data-host="1"]):not(.seat)')
+    && anonymousSubjectAfterHas('[role="dialog"]:has([data-root]) > div')
+    && !anonymousSubjectAfterHas('[data-card]:has(> [data-host="1"]) > .seat')
+    && !anonymousSubjectAfterHas('body[data-page] div:has(> [data-slot="sidebar"]) + div')
+    && !anonymousSubjectAfterHas('[data-row] div > div:has(> button[aria-pressed])')
+    && !anonymousSubjectAfterHas('[data-card] > [data-host="1"] ~ :not([data-host="1"])'));
+
 // 负对照：同一判据必须能抓住旧的 `[data-chat-flow] .x:has(...)` 与 `body:has(...)` 形态。
 check('① negative control: 旧形态 `[data-chat-flow] .x:has(...)` / `body:has(...)` 会被判出',
   hotRulesWithHas('body[data-we-glass-page] [data-chat-flow] .md-code-block:has(> [data-code-block-banner]) { color: red }').length === 1

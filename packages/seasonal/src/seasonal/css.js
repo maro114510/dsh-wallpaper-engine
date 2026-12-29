@@ -1,6 +1,8 @@
 /**
  * packages/seasonal/src/seasonal/css.js —— 季节子包独立样式表（由入口按 `<style data-plugin-css>` 注入）。
  * ⚠️ 严格禁止出现反引号字符！
+ * 外框 host 由 syncSeasonalDomMounts 插成 card 的第一个子元素 ⇒ 其余子元素用兄弟选择器（host ~ :not(...)）命中；
+ * 不要写回 card:has(> host) > :not(...)：主体没有类名 / 属性可索引，任意 DOM 变更都会连带重算整页样式。
  */
 
 const CSS_SEASONAL = `
@@ -24,7 +26,7 @@ const CSS_SEASONAL = `
     overflow: visible !important;
     isolation: isolate;
   }
-  [data-composer-card]:has(> [data-pmx-seasonal-frame-host="1"]) > :not([data-pmx-seasonal-frame-host="1"]):not([data-pmx-seasonal-host="1"]):not([data-pmx-mascot-host="1"]):not(.dsh-browser-seat-wrap):not([data-composer-overlay]) {
+  [data-composer-card] > [data-pmx-seasonal-frame-host="1"] ~ :not([data-pmx-seasonal-frame-host="1"]):not([data-pmx-seasonal-host="1"]):not([data-pmx-mascot-host="1"]):not(.dsh-browser-seat-wrap):not([data-composer-overlay]) {
     z-index: 1;
   }
   .we-pmx-seasonal-frame-host {

@@ -3932,6 +3932,8 @@ const CSS_PRISMUX = `
   /* -- 9. 原生「外观」行注记 + 窄红框红叉禁点锁定 --------------------------------
      选择器认结构不认哈希类名：slot outlet [data-slot="settings.general.item"] 下、
      直接含三个 button[aria-pressed] 的那一行就是 AppearanceRow。
+     后代规则的结构已经写明「div > div > button」，祖先不再重复 :has() —— 祖先带 :has() 而主体只有
+     标签名时，任意 DOM 变更都会让整页重算样式（verify-glass-hot-path.mjs 有判据）。
      伪元素挂在行根上 ⇒ React 重渲染 / 面板重开都自动保留，无需 MutationObserver；
      文案走 CSS 变量（glass-theme.js 用 weT 写入，语言切换时重写），变量缺席时回退英文。
      三枚原生主题卡统一窄红边框 + 右上角红叉圆标 + pointer-events:none 锁死点击（无 opacity<1 合成违例）。 */
@@ -3955,10 +3957,10 @@ const CSS_PRISMUX = `
     text-overflow: ellipsis;
     pointer-events: none;
   }
-  [data-slot="settings.general.item"] div:has(> div > button[aria-pressed]) > div:has(> button[aria-pressed]) {
+  [data-slot="settings.general.item"] div > div:has(> button[aria-pressed]) {
     cursor: not-allowed !important;
   }
-  [data-slot="settings.general.item"] div:has(> div > button[aria-pressed]) > div > button[aria-pressed] {
+  [data-slot="settings.general.item"] div > div > button[aria-pressed] {
     position: relative !important;
     border: 1px solid rgba(239, 68, 68, 0.56) !important;
     background-color: rgba(239, 68, 68, 0.06) !important;
@@ -3968,7 +3970,7 @@ const CSS_PRISMUX = `
     cursor: not-allowed !important;
     user-select: none !important;
   }
-  [data-slot="settings.general.item"] div:has(> div > button[aria-pressed]) > div > button[aria-pressed]::after {
+  [data-slot="settings.general.item"] div > div > button[aria-pressed]::after {
     content: "×";
     position: absolute;
     top: 7px;
